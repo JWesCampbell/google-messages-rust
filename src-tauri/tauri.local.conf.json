@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "icon": [
+      "../local-branding/icons/32x32.png",
+      "../local-branding/icons/128x128.png",
+      "../local-branding/icons/icon.ico"
+    ]
+  }
+}

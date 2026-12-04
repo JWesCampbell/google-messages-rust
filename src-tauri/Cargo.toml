@@ -1,0 +1,25 @@
+[package]
+name = "messages-desktop"
+version = "0.1.0"
+description = "Locked-down Windows desktop wrapper for Google Messages for web"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-log = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+log = "0.4"
+serde_json = "1" # needed by tauri::generate_context!
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+panic = "abort"

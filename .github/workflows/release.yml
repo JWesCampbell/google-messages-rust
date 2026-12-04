@@ -1,0 +1,92 @@
+name: Daily update and release
+
+# Every day: pull the newest compatible Tauri/Rust crates and the newest stable Rust,
+# fail on any known vulnerability, and publish a signed release when anything changed.
+# Installed apps pick the release up on their next launch.
+on:
+  schedule:
+    - cron: "23 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - name: Update dependencies
+        run: cargo update
+
+      - name: Audit for known vulnerabilities
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Decide whether to release
+        id: decide
+        run: |
+          if git diff --quiet Cargo.lock && git describe --exact-match --tags HEAD >/dev/null 2>&1; then
+            echo "No dependency or code changes since the last release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bump patch version
+        if: steps.decide.outputs.release == 'true'
+        id: version
+        run: |
+          old=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          IFS=. read -r major minor patch <<< "$old"
+          new="$major.$minor.$((patch + 1))"
+          sed -i "0,/^version = \"$old\"/s//version = \"$new\"/" Cargo.toml
+          echo "version=$new" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed installer
+        if: steps.decide.outputs.release == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npx --yes @tauri-apps/cli@2 build
+
+      - name: Commit, tag and publish release
+        if: steps.decide.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          exe="messages-desktop_${V}_x64-setup.exe"
+          cp target/release/bundle/nsis/*_x64-setup.exe "$exe"
+          cp target/release/bundle/nsis/*_x64-setup.exe.sig "$exe.sig"
+          jq -n --arg v "$V" --arg sig "$(cat "$exe.sig")" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$V/$exe" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{version: $v, notes: "Dependency and security update", pub_date: $date,
+              platforms: {"windows-x86_64": {signature: $sig, url: $url}}}' > latest.json
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: release v$V (daily dependency update)"
+          git tag "v$V"
+          git push origin HEAD "v$V"
+
+          gh release create "v$V" "$exe" "$exe.sig" latest.json \
+            --title "v$V" --notes "Automated release: latest compatible Tauri and Rust dependencies, audited with cargo-audit."

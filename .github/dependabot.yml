@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # Minor and patch crate updates ship daily via release.yml; Dependabot only
+  # raises major versions (e.g. Tauri 3) so they get a human review.
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: daily
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+
+  # Keeps the SHA-pinned GitHub Actions current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
