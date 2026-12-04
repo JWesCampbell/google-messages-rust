@@ -1,4 +1,4 @@
-# Messages Desktop
+# Google Messages (desktop)
 
 - **Project type: personal.** Push every commit to GitHub (`JWesCampbell/google-messages-rust`, public) as soon as it's made.
 - Security matters most here: it's a messaging app. Keep the page with zero Tauri capabilities, keep `ALLOWED_HOSTS` narrow, never log message content or full URLs.

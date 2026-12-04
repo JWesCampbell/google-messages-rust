@@ -1,8 +1,8 @@
-# Messages Desktop
+# Google Messages (desktop)
 
 A small, locked-down Windows app for [Google Messages for web](https://messages.google.com/web), written in Rust with [Tauri 2](https://tauri.app). It is a security-focused rebuild of [Google-Messages-For-Desktop](https://github.com/kelvicthrust/Google-Messages-For-Desktop), which wrapped the same page in an old Electron build via nativefier.
 
-Not affiliated with Google.
+Unofficial: not made by or affiliated with Google. "Google Messages" is a Google trademark.
 
 ## What it does
 

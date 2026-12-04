@@ -47,7 +47,7 @@ fn build_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let nav_app = app.clone();
     let popup_app = app.clone();
     WebviewWindowBuilder::new(app, "main", WebviewUrl::External(HOME.parse().unwrap()))
-        .title("Messages")
+        .title("Google Messages")
         .inner_size(1100.0, 780.0)
         .min_inner_size(480.0, 500.0)
         .devtools(false)
