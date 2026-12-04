@@ -4,7 +4,7 @@ use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::NewWindowResponse,
-    AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
@@ -175,7 +175,7 @@ fn main() {
                     &MenuItem::with_id(handle, "show", "Open Google Messages", true, None::<&str>)?,
                     &MenuItem::with_id(handle, "wipe", "Sign out and wipe data…", true, None::<&str>)?,
                     &PredefinedMenuItem::separator(handle)?,
-                    &PredefinedMenuItem::quit(handle, None)?,
+                    &MenuItem::with_id(handle, "quit", "Quit", true, None::<&str>)?,
                 ],
             )?;
             TrayIconBuilder::new()
@@ -185,7 +185,11 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, e| match e.id().as_ref() {
                     "show" => show_main(app),
-                    "wipe" => sign_out_and_wipe(app),
+                    "wipe" => {
+                        show_main(app);
+                        sign_out_and_wipe(app);
+                    }
+                    "quit" => app.exit(0),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, e| {
@@ -195,9 +199,18 @@ fn main() {
                 })
                 .build(app)?;
 
-            let _win = build_window(handle)?;
+            let win = build_window(handle)?;
             #[cfg(windows)]
-            hide_title_text_and_icon(&_win);
+            hide_title_text_and_icon(&win);
+            // The X button hides to the tray so messages and notifications keep arriving;
+            // Quit on the tray menu is the only way to exit.
+            let hide_win = win.clone();
+            win.on_window_event(move |e| {
+                if let WindowEvent::CloseRequested { api, .. } = e {
+                    api.prevent_close();
+                    let _ = hide_win.hide();
+                }
+            });
             check_webview2(handle);
 
             if !cfg!(debug_assertions) {

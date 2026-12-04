@@ -18,7 +18,7 @@ This app and project are not an official product of Google, and are not affiliat
 
 - **Stays signed in** between launches, builds and updates. Turn on **Remember this computer** when you pair.
 - **Start menu shortcut**, no desktop shortcut, and only one copy runs at a time.
-- **Tray icon**: left-click opens the window; right-click for **Open**, **Sign out and wipe data** and **Quit**.
+- **Runs in the tray**: the X button hides the window so messages and notifications keep arriving. Left-click the tray icon to reopen it; right-click for **Open**, **Sign out and wipe data** and **Quit**.
 - **Clean window**: no menu bar or duplicate title, just Windows' own minimize, maximize and close buttons.
 - **Auto-updates on launch** with signed releases (see [Updates](#updates)).
 
