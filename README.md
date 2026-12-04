@@ -15,7 +15,7 @@ Unofficial: not made by or affiliated with Google. "Google Messages" is a Google
 - **Only Google's pages load in the window:** `messages.google.com` plus Google sign-in hosts (see `ALLOWED_HOSTS` in `src-tauri/src/main.rs`). Every other web link opens in your default browser; any other link type (`file:`, custom schemes) is blocked.
 - **No access from the page to your PC:** the page has no Tauri permissions at all (`capabilities: []`), so it cannot call into the app, files or shell.
 - **Dev tools are off**, and only one copy runs at a time.
-- **App menu → Sign out and wipe data** deletes cookies, cached messages and the pairing.
+- **Right-click the tray icon → Sign out and wipe data** deletes cookies, cached messages and the pairing. The window has no menu bar, and Windows draws only the minimize, maximize and close buttons in its title bar.
 - **Stored data** lives in `%LOCALAPPDATA%\com.jwescampbell.messagesdesktop\`. Chromium encrypts the cookies with your Windows login. Anyone signed in as you on this PC can open the app.
 - **Logs** (`%LOCALAPPDATA%\com.jwescampbell.messagesdesktop\logs\`) record hosts of blocked or external links, update checks and errors, never message content or full URLs.
 

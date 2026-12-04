@@ -1,7 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::NewWindowResponse,
     AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
@@ -68,6 +69,37 @@ fn build_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .build()
 }
 
+/// Keep the native min/max/close buttons but stop Windows drawing the title text and icon,
+/// which duplicate Google's own header. The title still shows in the taskbar and Alt+Tab.
+#[cfg(windows)]
+fn hide_title_text_and_icon(win: &WebviewWindow) {
+    use windows::Win32::UI::Controls::{
+        SetWindowThemeAttribute, WTA_NONCLIENT, WTA_OPTIONS, WTNCA_NODRAWCAPTION, WTNCA_NODRAWICON,
+    };
+    let flags = WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON;
+    let opts = WTA_OPTIONS { dwFlags: flags, dwMask: flags };
+    let result = win.hwnd().map_err(|e| e.to_string()).and_then(|hwnd| unsafe {
+        SetWindowThemeAttribute(
+            hwnd,
+            WTA_NONCLIENT,
+            &opts as *const _ as *const _,
+            std::mem::size_of::<WTA_OPTIONS>() as u32,
+        )
+        .map_err(|e| e.to_string())
+    });
+    if let Err(e) = result {
+        log::warn!("could not hide title text: {e}");
+    }
+}
+
+fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
 fn sign_out_and_wipe(app: &AppHandle) {
     let app = app.clone();
     app.dialog()
@@ -129,36 +161,43 @@ async fn update(app: AppHandle) -> tauri_plugin_updater::Result<()> {
 fn main() {
     tauri::Builder::default()
         // Must be first: a second launch just focuses the running window.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let handle = app.handle();
-            let wipe = MenuItem::with_id(handle, "wipe", "Sign out and wipe data…", true, None::<&str>)?;
+            // App actions live on the tray icon's right-click menu, so the window has no menu bar.
             let menu = Menu::with_items(
                 handle,
-                &[&Submenu::with_items(
-                    handle,
-                    "App",
-                    true,
-                    &[&wipe, &PredefinedMenuItem::separator(handle)?, &PredefinedMenuItem::quit(handle, None)?],
-                )?],
+                &[
+                    &MenuItem::with_id(handle, "show", "Open Google Messages", true, None::<&str>)?,
+                    &MenuItem::with_id(handle, "wipe", "Sign out and wipe data…", true, None::<&str>)?,
+                    &PredefinedMenuItem::separator(handle)?,
+                    &PredefinedMenuItem::quit(handle, None)?,
+                ],
             )?;
-            app.set_menu(menu)?;
-            app.on_menu_event(|app, e| {
-                if e.id() == "wipe" {
-                    sign_out_and_wipe(app);
-                }
-            });
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().unwrap().clone())
+                .tooltip("Google Messages")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, e| match e.id().as_ref() {
+                    "show" => show_main(app),
+                    "wipe" => sign_out_and_wipe(app),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, e| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                        show_main(tray.app_handle());
+                    }
+                })
+                .build(app)?;
 
-            build_window(handle)?;
+            let _win = build_window(handle)?;
+            #[cfg(windows)]
+            hide_title_text_and_icon(&_win);
             check_webview2(handle);
 
             if !cfg!(debug_assertions) {
