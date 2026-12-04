@@ -50,32 +50,9 @@ Run these from `src-tauri`:
 
 - `cargo test; cargo audit` | Run the tests and the vulnerability audit
 - `cargo tauri build --debug --no-bundle` | Build a test copy at `target\debug\messages-desktop.exe` (no auto-update in debug builds)
-- `cargo tauri build` | Build the signed installer (needs the signing key, below)
-- `cargo tauri build --config tauri.local.conf.json` | Build with your local-only logo (below)
-
-To build the signed installer, load the key first:
-
-```powershell
-$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw "$HOME\.tauri\messages-desktop.key"; $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
-```
 
 ## Windows
 
 ### Notifications
 
 Notifications use Windows' own notification system and work once the app is installed with its Start menu shortcut. Allow them for Google Messages in **Settings → System → Notifications** if they don't appear.
-
-### Local-only logo
-
-Releases use the plain icon in `app-icon.svg`. To build your own copy with another logo (for example Google's, which must not be committed):
-
-1. Put a square PNG, at least 512×512, at `local-branding/logo.png`. The whole `local-branding/` folder is git-ignored.
-2. Generate the icons: `cargo tauri icon local-branding/logo.png -o local-branding/icons`
-3. Build from `src-tauri` with `cargo tauri build --config tauri.local.conf.json` and run the installer.
-
-The next auto-update brings back the plain icon; rebuild locally to keep the logo. If Windows still shows an old or blank icon afterwards, restart File Explorer or sign out and back in.
-
-### Release signing key
-
-- The private key lives **outside the repo** at `~/.tauri/messages-desktop.key`, and in the GitHub secret `TAURI_SIGNING_PRIVATE_KEY` (no password, so `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is empty). Back it up somewhere safe: without it no installed copy can ever be updated again.
-- If the key leaks, generate a new one (`cargo tauri signer generate`), put the new public key in `tauri.conf.json`, update the secret, and reinstall the app by hand on each PC.
