@@ -1,6 +1,6 @@
 [package]
 name = "messages-desktop"
-version = "0.1.2"
+version = "0.1.3"
 description = "Locked-down Windows desktop wrapper for Google Messages for web"
 edition = "2021"
 publish = false
