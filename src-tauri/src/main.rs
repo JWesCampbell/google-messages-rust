@@ -150,6 +150,23 @@ async fn update(app: AppHandle) -> tauri_plugin_updater::Result<()> {
     let found = app.updater()?.check().await?;
     log::info!("update check took {:?}", started.elapsed());
     if let Some(update) = found {
+        // Loop guard: if we already launched the installer for this version and are still
+        // on the old one, the install failed. Don't retry until a newer release appears.
+        let marker = app.path().app_data_dir().ok().map(|d| d.join("last-update-attempt"));
+        if let Some(marker) = &marker {
+            if std::fs::read_to_string(marker).is_ok_and(|v| v.trim() == update.version) {
+                log::error!(
+                    "update to {} already attempted but still on {}; the installer failed, not retrying this version",
+                    update.version,
+                    update.current_version
+                );
+                return Ok(());
+            }
+            let _ = std::fs::create_dir_all(marker.parent().unwrap());
+            if let Err(e) = std::fs::write(marker, &update.version) {
+                log::warn!("could not record update attempt: {e}");
+            }
+        }
         log::info!("installing update {} -> {}", update.current_version, update.version);
         // The signature is checked against the pubkey in tauri.conf.json before install.
         update.download_and_install(|_, _| {}, || {}).await?;
@@ -162,7 +179,10 @@ fn main() {
     tauri::Builder::default()
         // Must be first: a second launch just focuses the running window.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
-        .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
+        .plugin(tauri_plugin_log::Builder::new()
+                .level(log::LevelFilter::Info)
+                .level_for("tauri_plugin_updater", log::LevelFilter::Debug)
+                .build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
